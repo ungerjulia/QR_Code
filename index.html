@@ -3,12 +3,273 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gerador QR & Código de Barras — IB</title>
+<title>Gerador QR Code & Código de Barras — IB</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/JsBarcode/3.11.5/JsBarcode.all.min.js"></script>
+<script>
+// =============================================
+// Barcode renderer — pure JS, no dependencies
+// Supports: CODE128, EAN-13, EAN-8, UPC-A, CODE39, ITF-14
+// =============================================
+const BarcodeRenderer = {
+  render(svgEl, value, format, options = {}) {
+    try {
+      let bars;
+      switch(format) {
+        case 'CODE128': bars = this.code128(value); break;
+        case 'EAN13':   bars = this.ean13(value); break;
+        case 'EAN8':    bars = this.ean8(value); break;
+        case 'UPC':     bars = this.upca(value); break;
+        case 'CODE39':  bars = this.code39(value); break;
+        case 'ITF14':   bars = this.itf14(value); break;
+        default: throw new Error('Unknown format: ' + format);
+      }
+      this.drawSVG(svgEl, bars, value, options);
+      return true;
+    } catch(e) {
+      throw e;
+    }
+  },
+
+  drawSVG(svgEl, bars, text, opts = {}) {
+    const barWidth = opts.barWidth || 2;
+    const height = opts.height || 80;
+    const marginH = opts.marginH || 20;
+    const marginV = opts.marginV || 10;
+    const fontSize = opts.fontSize || 14;
+    const textHeight = fontSize + 6;
+    const totalWidth = bars.reduce((s, b) => s + b.w * barWidth, 0);
+    const svgW = totalWidth + marginH * 2;
+    const svgH = height + marginV * 2 + textHeight;
+
+    svgEl.setAttribute('width', svgW);
+    svgEl.setAttribute('height', svgH);
+    svgEl.setAttribute('viewBox', `0 0 ${svgW} ${svgH}`);
+    svgEl.innerHTML = '';
+
+    // Background
+    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('width', svgW); bg.setAttribute('height', svgH);
+    bg.setAttribute('fill', '#fff');
+    svgEl.appendChild(bg);
+
+    // Bars
+    let x = marginH;
+    for (const bar of bars) {
+      if (bar.black) {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', marginV);
+        rect.setAttribute('width', bar.w * barWidth);
+        rect.setAttribute('height', height);
+        rect.setAttribute('fill', '#000');
+        svgEl.appendChild(rect);
+      }
+      x += bar.w * barWidth;
+    }
+
+    // Text
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', svgW / 2);
+    t.setAttribute('y', marginV + height + textHeight - 2);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('font-family', 'Helvetica, Arial, sans-serif');
+    t.setAttribute('font-size', fontSize);
+    t.setAttribute('fill', '#000');
+    t.textContent = text;
+    svgEl.appendChild(t);
+  },
+
+  // ---- CODE128 ----
+  code128(value) {
+    const C128 = [
+      [2,1,2,2,2,2],[2,2,2,1,2,2],[2,2,2,2,2,1],[1,2,1,3,2,2],[1,2,1,2,3,2],[1,2,1,2,2,3],
+      [1,3,1,2,2,2],[1,2,3,1,2,2],[1,2,3,2,2,1],[1,2,2,3,1,2],[1,2,2,2,3,1],[3,2,1,1,2,2],
+      [3,2,1,2,2,1],[3,1,2,1,2,2],[3,1,2,2,2,1],[3,2,2,1,1,2],[3,2,2,2,1,1],[2,1,3,2,1,2],
+      [2,2,3,1,1,2],[2,2,3,2,1,1],[2,1,1,3,2,2],[2,2,1,1,3,2],[2,2,1,3,3,1],[2,1,3,1,2,2],
+      [2,1,3,2,2,1],[2,2,1,2,1,3],[2,2,1,3,1,2],[3,1,2,1,1,3],[3,1,1,2,2,2],[3,2,1,1,1,3],
+      [3,2,1,2,1,2],[3,1,1,3,1,2],[3,1,2,3,1,1],[3,2,2,1,1,2],[3,2,2,2,1,1],[2,1,2,2,1,3],
+      [2,1,2,3,1,2],[2,3,2,1,1,2],[2,3,2,2,1,1],[2,1,1,2,3,2],[2,1,1,3,2,2],[2,2,1,1,2,3],
+      [2,2,1,2,2,2],[2,3,1,1,2,2],[2,3,1,2,2,1],[1,1,2,2,3,2],[1,2,2,1,3,2],[1,2,2,3,1,2],
+      [1,1,3,2,2,2],[1,2,3,1,2,2],[1,2,3,2,2,1],[1,1,2,3,3,1],[1,2,2,3,2,1],[1,3,3,1,1,2],
+      [1,3,3,2,1,1],[1,3,1,2,3,1],[1,1,2,2,2,3],[1,2,2,1,2,3],[1,2,2,2,2,2],[3,2,1,2,1,1],
+      [2,1,3,1,1,2],[2,1,3,2,1,1],[2,1,1,3,1,3],[2,1,1,1,3,3],[2,3,1,1,1,3],[2,3,1,2,1,2],
+      [2,3,1,3,1,1],[3,1,1,2,1,3],[3,1,1,3,1,2],[3,1,2,1,3,1],[3,1,3,1,1,2],[3,1,3,2,1,1],
+      [3,1,1,1,2,3],[3,1,1,2,2,2],[3,2,1,1,2,2],[3,2,1,2,2,1],[3,1,2,2,1,2],[3,2,2,1,2,1],
+      [3,3,1,1,1,2],[3,3,1,2,1,1],[3,3,2,1,1,1],[3,1,2,1,2,2],[3,2,2,2,1,1],[2,2,2,2,2,1],
+      [2,2,2,1,2,2],[2,1,2,2,2,2],[2,2,2,2,2,1],[1,2,2,2,2,2],[2,2,2,2,2,1],[1,1,1,4,1,2],
+      [1,1,1,2,1,4],[1,4,1,2,1,1],[1,2,1,4,1,1],[1,1,4,1,1,2],[1,2,4,1,1,1],[1,1,2,1,4,1],
+      [1,2,2,1,1,4],[1,2,2,4,1,1],[1,4,1,1,2,1],[1,2,1,1,4,1],[1,4,1,1,1,2],[2,4,1,2,1,1],
+      [3,1,2,1,1,2],[2,1,4,1,1,1],[4,1,3,1,1,1],[2,4,1,1,2,1],[4,1,1,1,2,2],[4,1,2,1,2,1],
+      [4,1,2,2,1,1],[2,1,2,1,4,1],[4,1,2,1,1,2],[1,1,4,2,1,1],[4,2,1,1,1,2],[4,2,1,2,1,1],
+      [2,2,4,1,1,1],[4,1,1,2,1,2],[4,1,1,1,2,2],[1,2,2,4,1,1],[2,2,2,2,3,1],[1,1,4,1,2,1]
+    ];
+    const START_B = 104;
+    const STOP = 106;
+    
+    let codes = [START_B];
+    let checksum = START_B;
+    for (let i = 0; i < value.length; i++) {
+      const code = value.charCodeAt(i) - 32;
+      if (code < 0 || code > 95) throw new Error('Character not supported in CODE128: ' + value[i]);
+      codes.push(code);
+      checksum += code * (i + 1);
+    }
+    codes.push(checksum % 103);
+    codes.push(STOP);
+
+    const bars = [{w:10, black:false}]; // quiet zone
+    for (const code of codes) {
+      const pattern = C128[code];
+      if (!pattern) throw new Error('Invalid CODE128 code: ' + code);
+      for (let i = 0; i < pattern.length; i++) {
+        bars.push({w: pattern[i], black: i % 2 === 0});
+      }
+    }
+    bars.push({w:2, black:true}); // termination
+    bars.push({w:10, black:false}); // quiet zone
+    return bars;
+  },
+
+  // ---- EAN utilities ----
+  eanCheckDigit(digits) {
+    let sum = 0;
+    for (let i = 0; i < digits.length; i++) {
+      sum += parseInt(digits[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    return (10 - (sum % 10)) % 10;
+  },
+
+  eanBars(digit, parity) {
+    // L-codes, G-codes, R-codes
+    const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+    const G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+    const R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+    const code = parity === 'L' ? L[digit] : parity === 'G' ? G[digit] : R[digit];
+    return code.split('').map((b,i) => ({w:1, black: b==='1'}));
+  },
+
+  // ---- EAN-13 ----
+  ean13(value) {
+    let v = value.replace(/\D/g,'');
+    if (v.length === 12) v += this.eanCheckDigit(v);
+    if (v.length !== 13) throw new Error('EAN-13 needs 12 or 13 digits');
+    const check = this.eanCheckDigit(v.slice(0,12));
+    if (parseInt(v[12]) !== check) throw new Error('Invalid EAN-13 checksum');
+
+    const FIRST_PARITY = [
+      'LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG',
+      'LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'
+    ];
+    const parities = FIRST_PARITY[parseInt(v[0])];
+    const bars = [{w:9, black:false}];
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true}); // start
+    for (let i = 1; i <= 6; i++) {
+      this.eanBars(parseInt(v[i]), parities[i-1]).forEach(b => bars.push(b));
+    }
+    bars.push({w:1,black:false},{w:1,black:true},{w:1,black:false},{w:1,black:true},{w:1,black:false}); // center
+    for (let i = 7; i <= 12; i++) {
+      this.eanBars(parseInt(v[i]), 'R').forEach(b => bars.push(b));
+    }
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true}); // end
+    bars.push({w:9, black:false});
+    return bars;
+  },
+
+  // ---- EAN-8 ----
+  ean8(value) {
+    let v = value.replace(/\D/g,'');
+    if (v.length === 7) v += this.eanCheckDigit(v);
+    if (v.length !== 8) throw new Error('EAN-8 needs 7 or 8 digits');
+    const bars = [{w:9, black:false}];
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true});
+    for (let i = 0; i < 4; i++) this.eanBars(parseInt(v[i]),'L').forEach(b => bars.push(b));
+    bars.push({w:1,black:false},{w:1,black:true},{w:1,black:false},{w:1,black:true},{w:1,black:false});
+    for (let i = 4; i < 8; i++) this.eanBars(parseInt(v[i]),'R').forEach(b => bars.push(b));
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true});
+    bars.push({w:9, black:false});
+    return bars;
+  },
+
+  // ---- UPC-A ----
+  upca(value) {
+    let v = value.replace(/\D/g,'');
+    if (v.length === 11) v += this.eanCheckDigit(v);
+    if (v.length !== 12) throw new Error('UPC-A needs 11 or 12 digits');
+    const bars = [{w:9, black:false}];
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true});
+    for (let i = 0; i < 6; i++) this.eanBars(parseInt(v[i]),'L').forEach(b => bars.push(b));
+    bars.push({w:1,black:false},{w:1,black:true},{w:1,black:false},{w:1,black:true},{w:1,black:false});
+    for (let i = 6; i < 12; i++) this.eanBars(parseInt(v[i]),'R').forEach(b => bars.push(b));
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true});
+    bars.push({w:9, black:false});
+    return bars;
+  },
+
+  // ---- CODE39 ----
+  code39(value) {
+    const CHARS = {
+      '0':'101001101101','1':'110100101011','2':'101100101011','3':'110110010101',
+      '4':'101001101011','5':'110100110101','6':'101100110101','7':'101001011011',
+      '8':'110100101101','9':'101100101101','A':'110101001011','B':'101101001011',
+      'C':'110110100101','D':'101011001011','E':'110101100101','F':'101101100101',
+      'G':'101010011011','H':'110101001101','I':'101101001101','J':'101011001101',
+      'K':'110101010011','L':'101101010011','M':'110110101001','N':'101011010011',
+      'O':'110101101001','P':'101101101001','Q':'101010110011','R':'110101011001',
+      'S':'101101011001','T':'101011011001','U':'110010101011','V':'100110101011',
+      'W':'110011010101','X':'100101101011','Y':'110010110101','Z':'100110110101',
+      '-':'100101011011','.':'110010101101',' ':'100110101101','*':'100101101101',
+      '$':'100100100101','/':'100100101001','+':'100101001001','%':'101001001001'
+    };
+    const v = value.toUpperCase();
+    for (const c of v) { if (!CHARS[c]) throw new Error('Invalid CODE39 character: ' + c); }
+    const encode = (ch) => {
+      const pattern = CHARS[ch];
+      return pattern.split('').map((b,i) => ({w: b==='1' ? 2 : 1, black: i%2===0}));
+    };
+    const bars = [{w:10, black:false}];
+    encode('*').forEach(b => bars.push(b));
+    bars.push({w:1, black:false});
+    for (const c of v) {
+      encode(c).forEach(b => bars.push(b));
+      bars.push({w:1, black:false});
+    }
+    encode('*').forEach(b => bars.push(b));
+    bars.push({w:10, black:false});
+    return bars;
+  },
+
+  // ---- ITF-14 ----
+  itf14(value) {
+    let v = value.replace(/\D/g,'');
+    if (v.length === 13) {
+      const check = this.eanCheckDigit(v);
+      v += check;
+    }
+    if (v.length !== 14) throw new Error('ITF-14 needs 13 or 14 digits');
+    const PATTERNS = {
+      '0':'00110','1':'10001','2':'01001','3':'11000','4':'00101',
+      '5':'10100','6':'01100','7':'00011','8':'10010','9':'01010'
+    };
+    const bars = [{w:10, black:false}];
+    // start: narrow black, narrow white, narrow black, narrow white
+    bars.push({w:1,black:true},{w:1,black:false},{w:1,black:true},{w:1,black:false});
+    for (let i = 0; i < v.length; i += 2) {
+      const black = PATTERNS[v[i]];
+      const white = PATTERNS[v[i+1]];
+      for (let j = 0; j < 5; j++) {
+        bars.push({w: black[j]==='1' ? 3 : 1, black: true});
+        bars.push({w: white[j]==='1' ? 3 : 1, black: false});
+      }
+    }
+    // stop: wide black, narrow white, narrow black
+    bars.push({w:3,black:true},{w:1,black:false},{w:1,black:true});
+    bars.push({w:10, black:false});
+    return bars;
+  }
+};
+</script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   body {
     background: #fff;
     color: #000;
@@ -20,226 +281,138 @@
     justify-content: center;
     padding: 40px 20px;
   }
-
-  .container {
-    width: 100%;
-    max-width: 500px;
-  }
+  .container { width: 100%; max-width: 520px; }
 
   header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 40px;
-    padding-bottom: 20px;
-    border-bottom: 2px solid #000;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 36px; padding-bottom: 20px; border-bottom: 2px solid #000;
   }
-
-  .logo {
-    width: 60px;
-    height: 60px;
-    object-fit: contain;
-  }
-
+  .logo { width: 58px; height: 58px; object-fit: contain; }
   .header-text { text-align: right; }
   .tag { font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; color: #888; margin-bottom: 4px; }
-  h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 
-  /* Mode tabs */
-  .tabs {
-    display: flex;
-    border: 2px solid #000;
-    margin-bottom: 24px;
-  }
-
+  /* Tabs */
+  .tabs { display: flex; border: 2px solid #000; margin-bottom: 28px; }
   .tab {
-    flex: 1;
-    padding: 11px;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-    background: #fff;
-    border: none;
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    transition: background 0.15s, color 0.15s;
+    flex: 1; padding: 11px; text-align: center; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+    background: #fff; border: none; font-family: inherit; transition: background 0.15s, color 0.15s;
   }
-
-  .tab:first-child { border-right: 2px solid #000; }
+  .tab + .tab { border-left: 2px solid #000; }
   .tab.active { background: #000; color: #fff; }
   .tab:not(.active):hover { background: #f0f0f0; }
 
-  /* Type selector */
-  .type-label {
-    font-size: 10px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: #888;
-    display: block;
-    margin-bottom: 8px;
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Labels & inputs */
+  .field-label {
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: #888; display: block; margin-bottom: 6px; margin-top: 14px;
   }
+  .field-label:first-child { margin-top: 0; }
 
-  .type-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 20px;
+  input[type="text"], select {
+    width: 100%; border: 1.5px solid #000; outline: none;
+    font-family: inherit; font-size: 13px; padding: 11px 12px;
+    background: #fff; color: #000; appearance: none; -webkit-appearance: none;
+    border-radius: 0;
   }
-
-  .type-btn {
-    border: 1.5px solid #ddd;
-    background: #fff;
-    padding: 10px 6px;
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    text-align: center;
-    transition: all 0.15s;
-    line-height: 1.3;
-  }
-
-  .type-btn .icon { font-size: 16px; display: block; margin-bottom: 3px; }
-  .type-btn:hover { border-color: #000; }
-  .type-btn.active { border-color: #000; background: #000; color: #fff; }
-
-  /* Barcode type grid */
-  .barcode-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-bottom: 20px;
-  }
-
-  /* Input */
-  .input-label {
-    font-size: 10px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: #888;
-    margin-bottom: 8px;
-    display: block;
-  }
-
-  .input-row {
-    display: flex;
-    border: 2px solid #000;
-    margin-bottom: 16px;
-  }
-
-  input[type="text"] {
-    flex: 1;
-    border: none;
-    outline: none;
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-size: 13px;
-    padding: 13px 14px;
-    background: #fff;
-    color: #000;
-  }
-
   input[type="text"]::placeholder { color: #bbb; }
+  input[type="text"]:focus, select:focus { border-color: #000; background: #fafafa; }
 
-  .hint {
-    font-size: 11px;
-    color: #999;
-    margin-bottom: 16px;
-    line-height: 1.5;
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* Company badge */
+  .company-badge {
+    display: flex; align-items: center; gap: 10px;
+    border: 1.5px solid #000; padding: 10px 14px;
+    background: #000; color: #fff; margin-top: 14px;
   }
+  .company-badge img { width: 28px; height: 28px; object-fit: contain; filter: invert(0); }
+  .company-badge span { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; }
 
-  button.gerar {
-    background: #000;
-    color: #fff;
-    border: none;
-    padding: 13px 20px;
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-weight: 700;
-    font-size: 12px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  button.gerar:hover { background: #333; }
-
-  /* Options row */
-  .options {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-
+  /* Options */
+  .options { display: flex; gap: 12px; margin-top: 20px; }
   .option-group { flex: 1; }
   .option-group label {
     font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
     color: #888; display: block; margin-bottom: 6px;
   }
 
-  select {
-    width: 100%; background: #fff; border: 1.5px solid #000;
-    color: #000; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-size: 12px; padding: 9px 10px; outline: none; border-radius: 0;
-    cursor: pointer; appearance: none; -webkit-appearance: none;
+  /* Generate button */
+  .btn-gerar {
+    width: 100%; margin-top: 24px; padding: 15px;
+    background: #000; color: #fff; border: none;
+    font-family: inherit; font-weight: 700; font-size: 13px;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    cursor: pointer; transition: background 0.15s;
   }
+  .btn-gerar:hover { background: #333; }
+
+  /* Type grid for QR/Barcode */
+  .type-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
+  .barcode-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 16px; }
+  .type-btn {
+    border: 1.5px solid #ddd; background: #fff; padding: 10px 6px;
+    font-family: inherit; font-size: 11px; font-weight: 600;
+    cursor: pointer; text-align: center; transition: all 0.15s; line-height: 1.3;
+  }
+  .type-btn .icon { font-size: 16px; display: block; margin-bottom: 3px; }
+  .type-btn:hover { border-color: #000; }
+  .type-btn.active { border-color: #000; background: #000; color: #fff; }
+
+  .input-row { display: flex; border: 2px solid #000; margin-bottom: 12px; }
+  .input-row input { border: none; flex: 1; padding: 12px 14px; font-family: inherit; font-size: 13px; outline: none; }
+  .input-row input::placeholder { color: #bbb; }
+  .btn-inline {
+    background: #000; color: #fff; border: none; padding: 12px 18px;
+    font-family: inherit; font-weight: 700; font-size: 11px;
+    letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; white-space: nowrap;
+  }
+  .btn-inline:hover { background: #333; }
+  .hint { font-size: 11px; color: #999; margin-bottom: 14px; line-height: 1.5; }
 
   /* Result */
-  .result { display: none; flex-direction: column; align-items: center; animation: fadeUp 0.3s ease forwards; }
+  .result { display: none; flex-direction: column; align-items: center; animation: fadeUp 0.3s ease; }
   .result.show { display: flex; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
 
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
+  .qr-wrapper { background: white; padding: 16px; border: 2px solid #000; margin-bottom: 16px; }
+  .barcode-wrapper { background: white; padding: 20px 24px; border: 2px solid #000; margin-bottom: 16px; }
+
+  /* vCard preview */
+  .vcard-preview {
+    border: 1.5px solid #e0e0e0; padding: 20px; margin-bottom: 16px;
+    width: 100%; max-width: 340px; text-align: center;
   }
-
-  .qr-wrapper {
-    background: white;
-    padding: 16px;
-    border: 2px solid #000;
-    margin-bottom: 16px;
+  .vcard-preview .vc-company {
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #888; margin-bottom: 8px;
   }
+  .vcard-preview .vc-name { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .vcard-preview .vc-role { font-size: 12px; color: #555; margin-bottom: 12px; }
+  .vcard-preview .vc-info { font-size: 12px; color: #333; line-height: 1.8; }
 
-  .barcode-wrapper {
-    background: white;
-    padding: 20px 24px;
-    border: 2px solid #000;
-    margin-bottom: 16px;
-  }
-
-  #barcode-svg { display: block; }
-
-  .result-url {
-    font-size: 11px; color: #999; text-align: center;
-    margin-bottom: 20px; word-break: break-all; max-width: 380px;
-  }
+  .result-label { font-size: 11px; color: #999; text-align: center; margin-bottom: 16px; }
 
   .actions { display: flex; gap: 10px; }
-
   button.download {
     background: #000; color: #fff; border: 2px solid #000;
-    padding: 11px 22px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-weight: 700; font-size: 12px; letter-spacing: 0.1em;
-    text-transform: uppercase; cursor: pointer;
+    padding: 11px 22px; font-family: inherit; font-weight: 700;
+    font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
   }
   button.download:hover { background: #333; }
-
   button.novo {
     background: #fff; color: #000; border: 2px solid #000;
-    padding: 11px 22px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-weight: 700; font-size: 12px; letter-spacing: 0.1em;
-    text-transform: uppercase; cursor: pointer;
+    padding: 11px 22px; font-family: inherit; font-weight: 700;
+    font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
   }
   button.novo:hover { background: #f0f0f0; }
 
-  .section { display: none; }
-  .section.active { display: block; }
-
   footer {
     margin-top: 40px; padding-top: 16px; border-top: 1px solid #e0e0e0;
-    font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
-    color: #bbb; text-align: center;
+    font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: #bbb; text-align: center;
   }
 </style>
 </head>
@@ -248,51 +421,95 @@
   <header>
     <img class="logo" src="data:image/png;base64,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" alt="IB">
     <div class="header-text">
-      <div class="tag">Ferramenta</div>
+      <div class="tag">Independent Brazil</div>
       <h1>Gerador de QR Code<br>& Código de Barras</h1>
     </div>
   </header>
 
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="setMode('vcard',this)">👤 Cartão IB</button>
+    <button class="tab" onclick="setMode('qr',this)">▣ QR Code</button>
+    <button class="tab" onclick="setMode('barcode',this)">⌇ Cód. Barras</button>
+  </div>
+
   <div id="form-area">
-    <!-- Mode Tabs -->
-    <div class="tabs">
-      <button class="tab active" onclick="setMode('qr', this)">▣ &nbsp;QR Code</button>
-      <button class="tab" onclick="setMode('barcode', this)">⌇ &nbsp;Código de Barras</button>
+
+    <!-- ===== VCARD SECTION ===== -->
+    <div class="section active" id="section-vcard">
+
+      <div class="company-badge">
+        <img src="data:image/png;base64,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" alt="IB">
+        <span>Independent Brazil</span>
+      </div>
+
+      <div class="two-col" style="margin-top:14px;">
+        <div>
+          <span class="field-label">Nome</span>
+          <input type="text" id="vc-nome" placeholder="Nome" />
+        </div>
+        <div>
+          <span class="field-label">Sobrenome</span>
+          <input type="text" id="vc-sobrenome" placeholder="Sobrenome" />
+        </div>
+      </div>
+
+      <span class="field-label">Função</span>
+      <select id="vc-funcao">
+        <option value="">Selecione a função...</option>
+        <option>Analista Comercial</option>
+        <option>Analista Operacional</option>
+        <option>Financeiro</option>
+        <option>RH</option>
+        <option>Analista de Sistemas</option>
+        <option>Analista de Assuntos Regulatórios</option>
+        <option>Trader</option>
+        <option>Gerente Comercial</option>
+        <option>Diretor Comercial</option>
+      </select>
+
+      <span class="field-label">WhatsApp</span>
+      <input type="text" id="vc-whatsapp" placeholder="+55 47 99999-9999" />
+
+      <span class="field-label">E-mail</span>
+      <input type="text" id="vc-email" placeholder="nome@independentbrazil.com" />
+
+      <button class="btn-gerar" onclick="gerarVCard()">▣ &nbsp;Gerar QR Code do Cartão</button>
     </div>
 
-    <!-- QR Section -->
-    <div class="section active" id="section-qr">
-      <span class="type-label">Tipo de conteúdo</span>
+    <!-- ===== QR SECTION ===== -->
+    <div class="section" id="section-qr">
+      <span class="field-label" style="margin-top:0">Tipo de conteúdo</span>
       <div class="type-grid">
-        <button class="type-btn active" onclick="setType(this,'link','https://')"><span class="icon">🔗</span>Link</button>
-        <button class="type-btn" onclick="setType(this,'whatsapp','https://wa.me/55')"><span class="icon">💬</span>WhatsApp</button>
-        <button class="type-btn" onclick="setType(this,'email','mailto:')"><span class="icon">✉️</span>Email</button>
-        <button class="type-btn" onclick="setType(this,'phone','tel:+55')"><span class="icon">📞</span>Telefone</button>
-        <button class="type-btn" onclick="setType(this,'wifi','WIFI:S:;T:WPA;P:;;')"><span class="icon">📶</span>Wi-Fi</button>
-        <button class="type-btn" onclick="setType(this,'pix','')"><span class="icon">💸</span>PIX</button>
-        <button class="type-btn" onclick="setType(this,'location','geo:-23.5505,-46.6333')"><span class="icon">📍</span>Local</button>
-        <button class="type-btn" onclick="setType(this,'text','')"><span class="icon">📝</span>Texto</button>
+        <button class="type-btn active" onclick="setQRType(this,'link','https://')"><span class="icon">🔗</span>Link</button>
+        <button class="type-btn" onclick="setQRType(this,'whatsapp','https://wa.me/55')"><span class="icon">💬</span>WhatsApp</button>
+        <button class="type-btn" onclick="setQRType(this,'email','mailto:')"><span class="icon">✉️</span>Email</button>
+        <button class="type-btn" onclick="setQRType(this,'phone','tel:+55')"><span class="icon">📞</span>Telefone</button>
+        <button class="type-btn" onclick="setQRType(this,'wifi','WIFI:S:;T:WPA;P:;;')"><span class="icon">📶</span>Wi-Fi</button>
+        <button class="type-btn" onclick="setQRType(this,'pix','')"><span class="icon">💸</span>PIX</button>
+        <button class="type-btn" onclick="setQRType(this,'location','geo:-23.5505,-46.6333')"><span class="icon">📍</span>Local</button>
+        <button class="type-btn" onclick="setQRType(this,'text','')"><span class="icon">📝</span>Texto</button>
       </div>
 
-      <span class="input-label" id="input-label">Cole seu link aqui</span>
+      <span class="field-label" id="qr-input-label">Cole seu link aqui</span>
       <div class="input-row">
         <input type="text" id="url-input" placeholder="https://" />
-        <button class="gerar" onclick="gerarQR()">Gerar</button>
+        <button class="btn-inline" onclick="gerarQR()">Gerar</button>
       </div>
-      <div class="hint" id="type-hint"></div>
+      <div class="hint" id="qr-hint"></div>
 
       <div class="options">
         <div class="option-group">
           <label>Tamanho</label>
           <select id="size">
-            <option value="200">Pequeno — 200px</option>
-            <option value="300" selected>Médio — 300px</option>
-            <option value="400">Grande — 400px</option>
+            <option value="200">Pequeno</option>
+            <option value="300" selected>Médio</option>
+            <option value="400">Grande</option>
           </select>
         </div>
         <div class="option-group">
           <label>Estilo</label>
-          <select id="style">
+          <select id="qr-style">
             <option value="black">Preto sobre branco</option>
             <option value="white">Branco sobre preto</option>
           </select>
@@ -300,9 +517,9 @@
       </div>
     </div>
 
-    <!-- Barcode Section -->
+    <!-- ===== BARCODE SECTION ===== -->
     <div class="section" id="section-barcode">
-      <span class="type-label">Formato</span>
+      <span class="field-label" style="margin-top:0">Formato</span>
       <div class="barcode-grid">
         <button class="type-btn active" onclick="setBarcodeType(this,'CODE128')"><span class="icon">▥</span>CODE128</button>
         <button class="type-btn" onclick="setBarcodeType(this,'EAN13')"><span class="icon">▥</span>EAN-13</button>
@@ -311,65 +528,66 @@
         <button class="type-btn" onclick="setBarcodeType(this,'CODE39')"><span class="icon">▥</span>CODE39</button>
         <button class="type-btn" onclick="setBarcodeType(this,'ITF14')"><span class="icon">▥</span>ITF-14</button>
       </div>
-
-      <span class="input-label">Valor do código</span>
+      <span class="field-label">Valor do código</span>
       <div class="input-row">
         <input type="text" id="barcode-input" placeholder="Digite o valor..." />
-        <button class="gerar" onclick="gerarBarcode()">Gerar</button>
+        <button class="btn-inline" onclick="gerarBarcode()">Gerar</button>
       </div>
       <div class="hint" id="barcode-hint">CODE128 aceita qualquer texto ou número.</div>
     </div>
   </div>
 
-  <!-- Result QR -->
+  <!-- RESULT QR (vcard + qr) -->
   <div class="result" id="result-qr">
+    <div class="vcard-preview" id="vcard-preview" style="display:none">
+      <div class="vc-company">Independent Brazil</div>
+      <div class="vc-name" id="prev-name"></div>
+      <div class="vc-role" id="prev-role"></div>
+      <div class="vc-info" id="prev-info"></div>
+    </div>
     <div class="qr-wrapper" id="qr-wrapper">
       <div id="qrcode"></div>
     </div>
-    <div class="result-url" id="result-url"></div>
+    <div class="result-label" id="result-url"></div>
     <div class="actions">
       <button class="download" onclick="baixarQR()">↓ Baixar PNG</button>
       <button class="novo" onclick="resetar()">← Novo</button>
     </div>
   </div>
 
-  <!-- Result Barcode -->
+  <!-- RESULT BARCODE -->
   <div class="result" id="result-barcode">
-    <div class="barcode-wrapper">
-      <svg id="barcode-svg"></svg>
-    </div>
-    <div class="result-url" id="barcode-value-display"></div>
+    <div class="barcode-wrapper"><svg id="barcode-svg"></svg></div>
+    <div class="result-label" id="barcode-value-display"></div>
     <div class="actions">
       <button class="download" onclick="baixarBarcode()">↓ Baixar PNG</button>
       <button class="novo" onclick="resetar()">← Novo</button>
     </div>
   </div>
 
-  <footer>IB — Gerador de QR Code & Código de Barras</footer>
+  <footer>Independent Brazil — Gerador de QR Code & Código de Barras</footer>
 </div>
 
 <script>
-  let currentMode = 'qr';
+  let currentMode = 'vcard';
   let currentBarcodeType = 'CODE128';
 
-  const hints = {
-    link: '',
-    whatsapp: 'Ex: https://wa.me/5547999999999 — abre conversa direto.',
-    email: 'Ex: mailto:contato@email.com',
-    phone: 'Ex: tel:+5547999999999',
-    wifi: 'Formato: WIFI:S:NomeDaRede;T:WPA;P:senha;; — conecta automático.',
-    pix: 'Cole o código Pix copia e cola completo.',
-    location: 'Formato: geo:latitude,longitude — ex: geo:-23.5505,-46.6333',
-    text: 'Qualquer texto que quiser compartilhar.'
+  const qrHints = {
+    link:'', whatsapp:'Ex: https://wa.me/5547999999999',
+    email:'Ex: mailto:contato@email.com', phone:'Ex: tel:+5547999999999',
+    wifi:'Formato: WIFI:S:NomeDaRede;T:WPA;P:senha;;',
+    pix:'Cole o código Pix copia e cola completo.',
+    location:'Formato: geo:latitude,longitude',
+    text:'Qualquer texto que quiser compartilhar.'
   };
 
   const barcodeHints = {
-    CODE128: 'Aceita qualquer texto ou número.',
-    EAN13: 'Exatamente 12 dígitos (o 13º é calculado automaticamente).',
-    EAN8: 'Exatamente 7 dígitos.',
-    UPC: 'Exatamente 11 dígitos.',
-    CODE39: 'Letras maiúsculas, números e alguns símbolos.',
-    ITF14: 'Exatamente 13 ou 14 dígitos numéricos.'
+    CODE128:'Aceita qualquer texto ou número. Ex: ABC123',
+    EAN13:'12 dígitos (o 13º é calculado). Ex: 590123412345',
+    EAN8:'7 dígitos (o 8º é calculado). Ex: 9638507',
+    UPC:'11 dígitos (o 12º é calculado). Ex: 03600024145',
+    CODE39:'Letras MAIÚSCULAS, números e: - . $ / + % (espaço). Ex: HELLO-123',
+    ITF14:'13 dígitos (o 14º é calculado). Ex: 0614141999996'
   };
 
   function setMode(mode, btn) {
@@ -380,44 +598,101 @@
     document.getElementById('section-' + mode).classList.add('active');
   }
 
-  function setType(btn, type, placeholder) {
+  function setQRType(btn, type, placeholder) {
     document.querySelectorAll('#section-qr .type-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const input = document.getElementById('url-input');
     input.value = placeholder || '';
     input.placeholder = placeholder || 'Digite aqui...';
-    document.getElementById('type-hint').textContent = hints[type] || '';
+    document.getElementById('qr-hint').textContent = qrHints[type] || '';
     const labels = {
-      link:'Cole seu link aqui', whatsapp:'Número do WhatsApp', email:'Endereço de e-mail',
+      link:'Cole seu link', whatsapp:'Número do WhatsApp', email:'Endereço de e-mail',
       phone:'Número de telefone', wifi:'Dados da rede Wi-Fi', pix:'Código PIX',
-      location:'Coordenadas de localização', text:'Seu texto'
+      location:'Coordenadas', text:'Seu texto'
     };
-    document.getElementById('input-label').textContent = labels[type] || 'Conteúdo';
+    document.getElementById('qr-input-label').textContent = labels[type] || 'Conteúdo';
     input.focus();
   }
 
+  const barcodePlaceholders = {
+    CODE128: 'Ex: ABC123 ou 123456',
+    EAN13:   'Ex: 590123412345 (12 dígitos)',
+    EAN8:    'Ex: 9638507 (7 dígitos)',
+    UPC:     'Ex: 03600024145 (11 dígitos)',
+    CODE39:  'Ex: HELLO-123',
+    ITF14:   'Ex: 0614141999996 (13 dígitos)'
+  };
   function setBarcodeType(btn, type) {
     currentBarcodeType = type;
     document.querySelectorAll('#section-barcode .type-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('barcode-hint').textContent = barcodeHints[type] || '';
     document.getElementById('barcode-input').value = '';
+    document.getElementById('barcode-input').placeholder = barcodePlaceholders[type] || 'Digite o valor...';
     document.getElementById('barcode-input').focus();
   }
 
-  document.getElementById('url-input').addEventListener('keydown', e => { if (e.key === 'Enter') gerarQR(); });
-  document.getElementById('barcode-input').addEventListener('keydown', e => { if (e.key === 'Enter') gerarBarcode(); });
+  // Enter keys
+  document.getElementById('url-input').addEventListener('keydown', e => { if(e.key==='Enter') gerarQR(); });
+  document.getElementById('barcode-input').addEventListener('keydown', e => { if(e.key==='Enter') gerarBarcode(); });
 
+  // ---- vCard ----
+  function gerarVCard() {
+    const nome = document.getElementById('vc-nome').value.trim();
+    const sobrenome = document.getElementById('vc-sobrenome').value.trim();
+    const funcao = document.getElementById('vc-funcao').value;
+    const whatsapp = document.getElementById('vc-whatsapp').value.trim().replace(/\D/g,'');
+    const email = document.getElementById('vc-email').value.trim();
+
+    if (!nome) { shake('vc-nome'); return; }
+    if (!funcao) { shake('vc-funcao'); return; }
+
+    const fullName = (nome + ' ' + sobrenome).trim();
+
+    // Build vCard 3.0
+    let vcard = 'BEGIN:VCARD\nVERSION:3.0\n';
+    vcard += `FN:${fullName}\n`;
+    vcard += `N:${sobrenome};${nome};;;\n`;
+    vcard += `ORG:Independent Brazil\n`;
+    vcard += `TITLE:${funcao}\n`;
+    if (whatsapp) vcard += `TEL;TYPE=CELL,VOICE:+${whatsapp}\n`;
+    if (email) vcard += `EMAIL:${email}\n`;
+    vcard += `END:VCARD`;
+
+    // Preview
+    document.getElementById('prev-name').textContent = fullName;
+    document.getElementById('prev-role').textContent = funcao;
+    let info = '';
+    if (whatsapp) info += '📱 +' + whatsapp + '\n';
+    if (email) info += '✉️ ' + email;
+    document.getElementById('prev-info').innerHTML = info.replace(/\n/g,'<br>');
+    document.getElementById('vcard-preview').style.display = 'block';
+
+    // QR
+    document.getElementById('qrcode').innerHTML = '';
+    document.getElementById('qr-wrapper').style.background = '#fff';
+    new QRCode(document.getElementById('qrcode'), {
+      text: vcard, width: 280, height: 280,
+      colorDark: '#000000', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    document.getElementById('result-url').textContent = 'Escaneie para salvar o contato no celular';
+    document.getElementById('form-area').style.display = 'none';
+    document.getElementById('result-qr').classList.add('show');
+  }
+
+  // ---- QR Code ----
   function gerarQR() {
     const url = document.getElementById('url-input').value.trim();
     if (!url) { shake('url-input'); return; }
     const size = parseInt(document.getElementById('size').value);
-    const style = document.getElementById('style').value;
+    const style = document.getElementById('qr-style').value;
     const dark = style === 'white' ? '#ffffff' : '#000000';
     const light = style === 'white' ? '#000000' : '#ffffff';
     const wrapper = document.getElementById('qr-wrapper');
     wrapper.style.background = light;
-    wrapper.style.borderColor = dark === '#ffffff' ? '#fff' : '#000';
+    document.getElementById('vcard-preview').style.display = 'none';
     document.getElementById('qrcode').innerHTML = '';
     new QRCode(document.getElementById('qrcode'), {
       text: url, width: size, height: size,
@@ -429,41 +704,34 @@
     document.getElementById('result-qr').classList.add('show');
   }
 
+  // ---- Barcode ----
   function gerarBarcode() {
     const val = document.getElementById('barcode-input').value.trim();
     if (!val) { shake('barcode-input'); return; }
     try {
-      JsBarcode('#barcode-svg', val, {
-        format: currentBarcodeType,
-        width: 2, height: 80,
-        displayValue: true,
-        fontOptions: '', font: 'Helvetica',
-        textAlign: 'center', textPosition: 'bottom',
-        textMargin: 6, fontSize: 14,
-        background: '#ffffff', lineColor: '#000000',
-        margin: 10
-      });
-      document.getElementById('barcode-value-display').textContent = val;
+      const svgEl = document.getElementById('barcode-svg');
+      BarcodeRenderer.render(svgEl, val, currentBarcodeType, { barWidth: 2, height: 80, fontSize: 13 });
+      document.getElementById('barcode-value-display').textContent = currentBarcodeType + ' — ' + val;
       document.getElementById('form-area').style.display = 'none';
       document.getElementById('result-barcode').classList.add('show');
     } catch(e) {
-      alert('Valor inválido para o formato ' + currentBarcodeType + '.\n' + barcodeHints[currentBarcodeType]);
+      alert('Valor inválido para ' + currentBarcodeType + '.\n\n' + barcodeHints[currentBarcodeType] + '\n\nErro: ' + e.message);
     }
   }
 
+  // ---- Downloads ----
   function baixarQR() {
     setTimeout(() => {
       const canvas = document.querySelector('#qrcode canvas');
       if (!canvas) return;
-      const border = 20;
+      const b = 20;
       const out = document.createElement('canvas');
-      out.width = canvas.width + border * 2;
-      out.height = canvas.height + border * 2;
+      out.width = canvas.width + b*2; out.height = canvas.height + b*2;
       const ctx = out.getContext('2d');
-      const style = document.getElementById('style').value;
-      ctx.fillStyle = style === 'white' ? '#000' : '#fff';
-      ctx.fillRect(0, 0, out.width, out.height);
-      ctx.drawImage(canvas, border, border);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,out.width,out.height);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      ctx.strokeRect(1,1,out.width-2,out.height-2);
+      ctx.drawImage(canvas, b, b);
       const link = document.createElement('a');
       link.download = 'qrcode-ib.png';
       link.href = out.toDataURL('image/png');
@@ -473,27 +741,20 @@
 
   function baixarBarcode() {
     const svg = document.getElementById('barcode-svg');
-    const serializer = new XMLSerializer();
-    const svgStr = serializer.serializeToString(svg);
+    const svgStr = new XMLSerializer().serializeToString(svg);
     const img = new Image();
-    const svgBlob = new Blob([svgStr], {type: 'image/svg+xml;charset=utf-8'});
-    const url = URL.createObjectURL(svgBlob);
+    const url = URL.createObjectURL(new Blob([svgStr], {type:'image/svg+xml;charset=utf-8'}));
     img.onload = function() {
       const canvas = document.createElement('canvas');
-      canvas.width = img.width + 40;
-      canvas.height = img.height + 40;
+      canvas.width = img.width+40; canvas.height = img.height+40;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(1, 1, canvas.width-2, canvas.height-2);
-      ctx.drawImage(img, 20, 20);
+      ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.strokeStyle='#000'; ctx.lineWidth=2;
+      ctx.strokeRect(1,1,canvas.width-2,canvas.height-2);
+      ctx.drawImage(img,20,20);
       URL.revokeObjectURL(url);
       const link = document.createElement('a');
-      link.download = 'barcode-ib.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
+      link.download='barcode-ib.png'; link.href=canvas.toDataURL('image/png'); link.click();
     };
     img.src = url;
   }
@@ -502,12 +763,15 @@
     document.getElementById('form-area').style.display = 'block';
     document.getElementById('result-qr').classList.remove('show');
     document.getElementById('result-barcode').classList.remove('show');
+    document.getElementById('vcard-preview').style.display = 'none';
   }
 
   function shake(id) {
     const el = document.getElementById(id);
-    el.style.outline = '2px solid #000';
-    setTimeout(() => el.style.outline = '', 800);
+    el.style.borderColor = '#000';
+    el.style.background = '#fafafa';
+    setTimeout(() => { el.style.background = '#fff'; }, 600);
+    el.focus();
   }
 </script>
 </body>
