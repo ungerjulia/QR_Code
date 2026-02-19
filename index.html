@@ -727,6 +727,11 @@ const BarcodeRenderer = {
     btn.classList.add('active');
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.getElementById('section-' + mode).classList.add('active');
+    document.getElementById('form-area').style.display = 'block';
+    document.getElementById('result-qr').classList.remove('show');
+    document.getElementById('result-barcode').classList.remove('show');
+    document.getElementById('vcard-preview').style.display = 'none';
+    document.getElementById('qrcode').innerHTML = '';
   }
 
   function setQRType(btn, type, placeholder) {
