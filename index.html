@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Generator — IB</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 480px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 48px;
+    padding-bottom: 24px;
+    border-bottom: 2px solid #000;
+  }
+
+  .logo {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+  }
+
+  .header-text {
+    text-align: right;
+  }
+
+  .tag {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  /* Input */
+  .input-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .input-row {
+    display: flex;
+    border: 2px solid #000;
+    margin-bottom: 20px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    padding: 13px 14px;
+    background: #fff;
+    color: #000;
+  }
+
+  input[type="text"]::placeholder { color: #bbb; }
+
+  button.gerar {
+    background: #000;
+    color: #fff;
+    border: none;
+    padding: 13px 20px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+
+  button.gerar:hover { background: #333; }
+
+  /* Options */
+  .options {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .option-group {
+    flex: 1;
+  }
+
+  .option-group label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #888;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  select {
+    width: 100%;
+    background: #fff;
+    border: 1.5px solid #000;
+    color: #000;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 12px;
+    padding: 9px 10px;
+    outline: none;
+    border-radius: 0;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  /* Result */
+  .result {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    animation: fadeUp 0.3s ease forwards;
+  }
+
+  .result.show { display: flex; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .qr-wrapper {
+    background: white;
+    padding: 16px;
+    border: 2px solid #000;
+    margin-bottom: 20px;
+  }
+
+  .result-url {
+    font-size: 11px;
+    color: #999;
+    text-align: center;
+    margin-bottom: 20px;
+    word-break: break-all;
+    max-width: 360px;
+    letter-spacing: 0.02em;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  button.download {
+    background: #000;
+    color: #fff;
+    border: 2px solid #000;
+    padding: 11px 22px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  button.download:hover { background: #333; }
+
+  button.novo {
+    background: #fff;
+    color: #000;
+    border: 2px solid #000;
+    padding: 11px 22px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  button.novo:hover { background: #f0f0f0; }
+
+  footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid #e0e0e0;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #bbb;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <img class="logo" src="data:image/png;base64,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" alt="IB Logo">
+    <div class="header-text">
+      <div class="tag">Ferramenta</div>
+      <h1>Gerador<br>de QR Code</h1>
+    </div>
+  </header>
+
+  <div id="form-area">
+    <span class="input-label">Cole seu link aqui</span>
+    <div class="input-row">
+      <input type="text" id="url-input" placeholder="https://..." />
+      <button class="gerar" onclick="gerarQR()">Gerar</button>
+    </div>
+
+    <div class="options">
+      <div class="option-group">
+        <label>Tamanho</label>
+        <select id="size">
+          <option value="200">Pequeno — 200px</option>
+          <option value="300" selected>Médio — 300px</option>
+          <option value="400">Grande — 400px</option>
+        </select>
+      </div>
+      <div class="option-group">
+        <label>Estilo</label>
+        <select id="style">
+          <option value="black">Preto sobre branco</option>
+          <option value="white">Branco sobre preto</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="qr-wrapper" id="qr-wrapper">
+      <div id="qrcode"></div>
+    </div>
+    <div class="result-url" id="result-url"></div>
+    <div class="actions">
+      <button class="download" onclick="baixarPNG()">↓ Baixar PNG</button>
+      <button class="novo" onclick="resetar()">← Novo QR</button>
+    </div>
+  </div>
+
+  <footer>IB — Gerador de QR Code</footer>
+</div>
+
+<script>
+  document.getElementById('url-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') gerarQR();
+  });
+
+  function gerarQR() {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) {
+      const inp = document.getElementById('url-input');
+      inp.style.outline = '2px solid #000';
+      inp.style.outlineOffset = '-2px';
+      setTimeout(() => inp.style.outline = '', 800);
+      return;
+    }
+
+    const size = parseInt(document.getElementById('size').value);
+    const style = document.getElementById('style').value;
+    const dark = style === 'white' ? '#ffffff' : '#000000';
+    const light = style === 'white' ? '#000000' : '#ffffff';
+
+    const wrapper = document.getElementById('qr-wrapper');
+    wrapper.style.background = light;
+    wrapper.style.borderColor = dark === '#ffffff' ? '#fff' : '#000';
+
+    const container = document.getElementById('qrcode');
+    container.innerHTML = '';
+
+    new QRCode(container, {
+      text: url,
+      width: size,
+      height: size,
+      colorDark: dark,
+      colorLight: light,
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    document.getElementById('result-url').textContent = url.length > 60 ? url.slice(0, 57) + '...' : url;
+    document.getElementById('form-area').style.display = 'none';
+
+    const result = document.getElementById('result');
+    result.classList.add('show');
+  }
+
+  function baixarPNG() {
+    setTimeout(() => {
+      const canvas = document.querySelector('#qrcode canvas');
+      if (!canvas) return;
+      const border = 20;
+      const out = document.createElement('canvas');
+      out.width = canvas.width + border * 2;
+      out.height = canvas.height + border * 2;
+      const ctx = out.getContext('2d');
+      const style = document.getElementById('style').value;
+      ctx.fillStyle = style === 'white' ? '#000000' : '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(canvas, border, border);
+      const link = document.createElement('a');
+      link.download = 'qrcode-ib.png';
+      link.href = out.toDataURL('image/png');
+      link.click();
+    }, 100);
+  }
+
+  function resetar() {
+    document.getElementById('form-area').style.display = 'block';
+    document.getElementById('result').classList.remove('show');
+    document.getElementById('url-input').value = '';
+    document.getElementById('url-input').focus();
+  }
+</script>
+</body>
+</html>
